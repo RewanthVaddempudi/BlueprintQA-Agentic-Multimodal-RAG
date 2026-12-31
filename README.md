@@ -1,5 +1,8 @@
 # BlueprintQA: Agentic Multimodal RAG for Technical Schematics
 
+**Live App (Vercel):** https://blueprint-qa-agentic-multimodal-rag.vercel.app/  
+**Live API Docs (Render):** https://blueprintqa-agentic-multimodal-rag.onrender.com/docs
+
 **BlueprintQA** is a Vision-First Agentic Multimodal RAG system for technical engineering manuals, wiring diagrams, and schematics. Instead of relying on brittle OCR that breaks diagrams and tables, BlueprintQA renders PDF pages as high-resolution images, indexes them with local Hugging Face CLIP embeddings (`FAISS`) + technical-code `BM25`, and orchestrates retrieval and self-correction via a **LangGraph CRAG** (`StateGraph`) agent.
 
 ## Architecture
@@ -11,7 +14,7 @@
   - `hybrid_retriever.py`: Reciprocal Rank Fusion (`RRF`) + Cross-Encoder reranking (`ms-marco-MiniLM-L-6-v2`).
 - **LangGraph Agent (`backend/agent/`)**:
   - `router` → `retrieve` → `grade_relevance` (CRAG) → `rewrite_query` (up to 2 retries) or `generate_answer` / `fallback_clarify`.
-  - Supports **Google Gemini** (`gemini-2.5-flash`) or **Groq** (`openai/gpt-oss-120b`) via `.env`.
+  - Supports **Google Gemini** (`gemini-2.5-flash`) or **Groq** (`qwen/qwen3.8-27b`) via `.env`.
 - **Evaluation (`backend/evaluation/`)**:
   - `eval_pipeline.py`: Computes **Recall@5**, **MRR**, and **Groundedness** on `golden_set.json`.
 - **Frontend (`frontend/`)**:
