@@ -119,6 +119,18 @@ class BM25Indexer:
 
         return results
 
+    def remove_by_doc_name(self, doc_name: str) -> None:
+        """Remove all pages belonging to doc_name and rebuild BM25."""
+        self.metadata = [p for p in self.metadata if p.get("doc_name") != doc_name]
+        self.tokenized_corpus = [
+            tokenize_technical_text(item.get("text", "")) for item in self.metadata
+        ]
+        self._rebuild_bm25()
+        if self.metadata:
+            self._save()
+        elif self.meta_path.exists():
+            self.meta_path.unlink()
+
     def clear(self) -> None:
         """Reset the BM25 index."""
         self.metadata = []

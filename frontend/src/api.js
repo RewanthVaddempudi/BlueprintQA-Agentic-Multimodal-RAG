@@ -18,6 +18,16 @@ export async function fetchDocuments() {
   return data.documents || [];
 }
 
+export async function deleteDocument(docId) {
+  const { data } = await client.delete(`/documents/${docId}`);
+  return data;
+}
+
+export async function clearDocuments() {
+  const { data } = await client.delete("/documents");
+  return data;
+}
+
 export async function uploadManual(file) {
   const formData = new FormData();
   formData.append("file", file);

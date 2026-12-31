@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+import shutil
 import threading
 from typing import Optional
 import uuid
@@ -116,6 +117,42 @@ class IndexManager:
         self.documents.append(doc_meta)
         self._save_documents()
         return doc_meta
+
+    def delete_document(self, doc_id: str) -> bool:
+        """Delete a document (and any duplicate copies with the same filename) from all indexes."""
+        target = next((d for d in self.documents if d.get("doc_id") == doc_id), None)
+        if target is None:
+            return False
+
+        target_name = target.get("doc_name", "")
+        removed_ids = [
+            d.get("doc_id") for d in self.documents if d.get("doc_name") == target_name
+        ]
+        self.documents = [
+            d for d in self.documents if d.get("doc_name") != target_name
+        ]
+        self._save_documents()
+
+        self.visual_indexer.remove_by_doc_name(target_name)
+        self.bm25_indexer.remove_by_doc_name(target_name)
+
+        for rid in removed_ids:
+            if rid:
+                page_dir = settings.PAGES_DIR / rid
+                if page_dir.exists():
+                    shutil.rmtree(page_dir, ignore_errors=True)
+        return True
+
+    def clear_all(self) -> None:
+        """Remove all indexed manuals, FAISS/BM25 indexes, and rendered page images."""
+        self.documents = []
+        self._save_documents()
+        self.visual_indexer.clear()
+        self.bm25_indexer.clear()
+        if settings.PAGES_DIR.exists():
+            for child in settings.PAGES_DIR.iterdir():
+                if child.is_dir():
+                    shutil.rmtree(child, ignore_errors=True)
 
     def rerank(self, query_text: str, candidates: list[dict], top_k: int) -> list[dict]:
         """Rerank candidates using Cross-Encoder blended with RRF score."""

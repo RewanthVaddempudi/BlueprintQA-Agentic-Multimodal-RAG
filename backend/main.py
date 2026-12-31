@@ -76,6 +76,24 @@ def list_documents() -> dict:
     return {"documents": unique_docs}
 
 
+@app.delete("/documents/{doc_id}")
+def delete_document(doc_id: str) -> dict:
+    """Delete a specific manual and rebuild visual/BM25 indexes."""
+    manager = get_index_manager()
+    deleted = manager.delete_document(doc_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return {"status": "deleted", "doc_id": doc_id}
+
+
+@app.delete("/documents")
+def clear_documents() -> dict:
+    """Clear all indexed manuals from disk and memory."""
+    manager = get_index_manager()
+    manager.clear_all()
+    return {"status": "cleared"}
+
+
 @app.post("/upload")
 async def upload_manual(file: UploadFile = File(...)) -> dict:
     """Upload a technical PDF manual, render pages as PNGs, and index into FAISS + BM25."""

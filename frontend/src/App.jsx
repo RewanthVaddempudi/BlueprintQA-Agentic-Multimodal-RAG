@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Cpu, Activity, BarChart3, Loader2, X } from "lucide-react";
 import {
+  clearDocuments,
+  deleteDocument,
   fetchDocuments,
   fetchHealth,
   queryManuals,
@@ -26,11 +28,18 @@ export default function App() {
   const [evalReport, setEvalReport] = useState(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
 
-  const refreshState = async () => {
+  const refreshState = async (preferDocId = undefined) => {
     try {
       const [h, docs] = await Promise.all([fetchHealth(), fetchDocuments()]);
       setHealth(h);
       setDocuments(docs);
+      if (preferDocId !== undefined) {
+        setSelectedDocId(preferDocId);
+      } else if (docs.length === 1) {
+        setSelectedDocId(docs[0].doc_id);
+      } else if (docs.length === 0) {
+        setSelectedDocId(null);
+      }
     } catch {
       setHealth(null);
     }
@@ -42,15 +51,40 @@ export default function App() {
 
   const handleUpload = async (file) => {
     const res = await uploadManual(file);
-    await refreshState();
+    const uploadedDocId = res?.document?.doc_id || null;
+    await refreshState(uploadedDocId);
     if (res?.document) {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: `Indexed "${res.document.doc_name}" (${res.document.page_count} pages rendered & embedded into FAISS + BM25).`,
+          content: `Indexed "${res.document.doc_name}" (${res.document.page_count} pages). Active filter set to this PDF.`,
         },
       ]);
+    }
+  };
+
+  const handleDeleteDoc = async (docId) => {
+    try {
+      await deleteDocument(docId);
+      const nextSelected = selectedDocId === docId ? null : selectedDocId;
+      await refreshState(nextSelected);
+      setCitations([]);
+      setActiveCitation(null);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleClearAll = async () => {
+    try {
+      await clearDocuments();
+      await refreshState(null);
+      setCitations([]);
+      setActiveCitation(null);
+      setTrace([]);
+    } catch {
+      // ignore
     }
   };
 
@@ -269,6 +303,8 @@ export default function App() {
             selectedDocId={selectedDocId}
             onSelectDoc={setSelectedDocId}
             onUpload={handleUpload}
+            onDeleteDoc={handleDeleteDoc}
+            onClearAll={handleClearAll}
           />
           <ChatPanel
             messages={messages}

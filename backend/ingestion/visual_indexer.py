@@ -154,10 +154,21 @@ class VisualIndexer:
 
         return results
 
+    def remove_by_doc_name(self, doc_name: str) -> None:
+        """Remove all pages belonging to doc_name and rebuild the FAISS index."""
+        remaining = [p for p in self.metadata if p.get("doc_name") != doc_name]
+        self.clear()
+        if remaining:
+            self.add_pages(remaining)
+
     def clear(self) -> None:
-        """Reset the visual index."""
+        """Reset the visual index and delete persisted files."""
         self.index = None
         self.metadata = []
+        if self.faiss_path.exists():
+            self.faiss_path.unlink()
+        if self.meta_path.exists():
+            self.meta_path.unlink()
         if self.faiss_path.exists():
             self.faiss_path.unlink()
         if self.meta_path.exists():
