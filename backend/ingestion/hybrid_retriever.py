@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+import threading
 from typing import Optional
 import uuid
 
@@ -84,7 +85,13 @@ class IndexManager:
                 logger.info(
                     "Loading Cross-Encoder model: %s", settings.CROSS_ENCODER_MODEL_NAME
                 )
-                self._cross_encoder = CrossEncoder(settings.CROSS_ENCODER_MODEL_NAME)
+                try:
+                    self._cross_encoder = CrossEncoder(
+                        settings.CROSS_ENCODER_MODEL_NAME, local_files_only=True
+                    )
+                except Exception:
+                    logger.info("Cross-Encoder not in local cache, downloading once...")
+                    self._cross_encoder = CrossEncoder(settings.CROSS_ENCODER_MODEL_NAME)
             except Exception as exc:
                 logger.warning("Cross-Encoder unavailable, skipping rerank: %s", exc)
                 self._cross_encoder_failed = True
@@ -176,11 +183,14 @@ class IndexManager:
 
 
 _index_manager: Optional[IndexManager] = None
+_index_manager_lock = threading.Lock()
 
 
 def get_index_manager() -> IndexManager:
-    """Singleton accessor for the shared IndexManager."""
+    """Thread-safe singleton accessor for the shared IndexManager."""
     global _index_manager
     if _index_manager is None:
-        _index_manager = IndexManager()
+        with _index_manager_lock:
+            if _index_manager is None:
+                _index_manager = IndexManager()
     return _index_manager

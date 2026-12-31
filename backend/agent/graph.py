@@ -61,18 +61,17 @@ def router_node(state: AgentState) -> dict:
     )
     has_visual_intent = any(kw in query_lower for kw in visual_keywords)
 
-    if has_image and not has_part_code:
-        route: Literal["visual_search", "bm25_search", "hybrid_rrf"] = "visual_search"
+    if has_image:
+        route: Literal["visual_search", "bm25_search", "hybrid_rrf"] = (
+            "hybrid_rrf" if has_part_code else "visual_search"
+        )
         reason = "Uploaded part photo detected; routing to visual CLIP search."
-    elif has_part_code and not has_image and not has_visual_intent:
-        route = "bm25_search"
-        reason = "Exact part/spec code detected; routing to BM25 lexical search."
-    elif not has_image and not has_visual_intent and len(query.split()) <= 8:
+    elif has_visual_intent:
         route = "hybrid_rrf"
-        reason = "Short text query; using hybrid RRF (BM25 + Visual) for accuracy."
+        reason = "Visual/diagram intent detected; using hybrid RRF (BM25 + Visual)."
     else:
-        route = "hybrid_rrf"
-        reason = "Using hybrid RRF (BM25 + Visual + Cross-Encoder) for balanced coverage."
+        route = "bm25_search"
+        reason = "Text query; using fast BM25 lexical search (auto-falls back to hybrid if no match)."
 
     trace = _append_trace(
         state,

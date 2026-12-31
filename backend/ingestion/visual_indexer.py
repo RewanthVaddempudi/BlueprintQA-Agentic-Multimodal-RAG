@@ -32,10 +32,16 @@ class VisualIndexer:
 
     @property
     def model(self) -> SentenceTransformer:
-        """Lazy-load the local Hugging Face CLIP model."""
+        """Lazy-load the local Hugging Face CLIP model (cache-first to avoid network hangs)."""
         if self._model is None:
             logger.info("Loading CLIP model: %s", settings.CLIP_MODEL_NAME)
-            self._model = SentenceTransformer(settings.CLIP_MODEL_NAME)
+            try:
+                self._model = SentenceTransformer(
+                    settings.CLIP_MODEL_NAME, local_files_only=True
+                )
+            except Exception:
+                logger.info("CLIP model not in local cache, downloading once...")
+                self._model = SentenceTransformer(settings.CLIP_MODEL_NAME)
         return self._model
 
     def _load(self) -> None:

@@ -13,8 +13,15 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
-# Cache models confirmed to be text-only so we skip wasted base64 uploads and 400 roundtrips
-_UNSUPPORTED_VISION_MODELS: set[str] = set()
+# Pre-seed known text-only models so we skip wasted base64 uploads and 400 roundtrips
+_UNSUPPORTED_VISION_MODELS: set[str] = {
+    "groq:openai/gpt-oss-120b",
+    "groq:openai/gpt-oss-20b",
+    "groq:llama-3.3-70b-versatile",
+    "groq:llama-3.1-8b-instant",
+    "groq:llama3-70b-8192",
+    "groq:llama3-8b-8192",
+}
 
 
 def _active_model_key() -> str:
@@ -52,6 +59,8 @@ def get_vlm_client(temperature: float = 0.1):
             api_key=settings.GROQ_API_KEY,
             model=settings.GROQ_MODEL,
             temperature=temperature,
+            timeout=30,
+            max_retries=1,
         )
 
     # Default to Gemini
@@ -63,6 +72,8 @@ def get_vlm_client(temperature: float = 0.1):
         google_api_key=settings.GOOGLE_API_KEY,
         model=settings.GEMINI_MODEL,
         temperature=temperature,
+        timeout=30,
+        max_retries=1,
     )
 
 
