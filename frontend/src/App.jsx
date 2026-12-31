@@ -90,6 +90,7 @@ export default function App() {
           role: "assistant",
           content:
             err?.response?.data?.detail ||
+            err?.message ||
             "Query failed. Ensure the FastAPI backend is running on port 8001.",
         },
       ]);

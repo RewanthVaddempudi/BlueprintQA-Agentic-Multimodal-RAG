@@ -28,29 +28,35 @@ def _is_relevant_hit(
     return False
 
 
-def _score_groundedness(query: str, answer: str, retrieved_pages: list[dict]) -> float:
-    """Compute groundedness in [0, 1] using VLM judge or lexical overlap fallback."""
+def _score_groundedness(
+    query: str,
+    answer: str,
+    retrieved_pages: list[dict],
+    use_vlm_judge: bool = False,
+) -> float:
+    """Compute groundedness in [0, 1] using VLM judge (optional) or fast lexical overlap."""
     if not answer or not retrieved_pages:
         return 0.0
 
     context = "\n".join((p.get("text") or "")[:400] for p in retrieved_pages[:3])
-    system_prompt = (
-        "Score how well the answer is grounded in the retrieved manual context on a scale "
-        "from 0.0 (hallucinated) to 1.0 (fully supported). "
-        "Respond ONLY with JSON: {\"groundedness\": 0.9}"
-    )
-    user_prompt = f"Query: {query}\nAnswer: {answer}\nContext:\n{context}"
 
-    try:
-        raw = invoke_vlm(system_prompt, user_prompt, temperature=0.0)
-        parsed = extract_json_block(raw or "")
-        if parsed and "groundedness" in parsed:
-            val = float(parsed["groundedness"])
-            return max(0.0, min(1.0, val))
-    except Exception as exc:
-        logger.debug("VLM groundedness judge skipped: %s", exc)
+    if use_vlm_judge:
+        system_prompt = (
+            "Score how well the answer is grounded in the retrieved manual context on a scale "
+            "from 0.0 (hallucinated) to 1.0 (fully supported). "
+            "Respond ONLY with JSON: {\"groundedness\": 0.9}"
+        )
+        user_prompt = f"Query: {query}\nAnswer: {answer}\nContext:\n{context}"
+        try:
+            raw = invoke_vlm(system_prompt, user_prompt, temperature=0.0)
+            parsed = extract_json_block(raw or "")
+            if parsed and "groundedness" in parsed:
+                val = float(parsed["groundedness"])
+                return max(0.0, min(1.0, val))
+        except Exception as exc:
+            logger.debug("VLM groundedness judge skipped: %s", exc)
 
-    # Deterministic lexical overlap fallback
+    # Fast deterministic lexical overlap
     answer_tokens = {w.lower().strip(".,:;()") for w in answer.split() if len(w) > 3}
     context_tokens = {w.lower().strip(".,:;()") for w in context.split() if len(w) > 3}
     if not answer_tokens or not context_tokens:
@@ -112,7 +118,9 @@ def evaluate_pipeline(
         else:
             answer = " ".join((p.get("text") or "")[:300] for p in retrieved[:2])
 
-        g_score = _score_groundedness(query, answer, retrieved)
+        g_score = _score_groundedness(
+            query, answer, retrieved, use_vlm_judge=run_full_agent
+        )
         groundedness_scores.append(g_score)
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         latencies_ms.append(elapsed_ms)
