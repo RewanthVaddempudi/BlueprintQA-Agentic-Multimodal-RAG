@@ -8,6 +8,7 @@ export default function VisualCitationViewer({
   onSelectCitation,
 }) {
   const [zoom, setZoom] = useState(1);
+  const [showHighlight, setShowHighlight] = useState(false);
 
   if (!activeCitation) {
     return (
@@ -69,7 +70,19 @@ export default function VisualCitationViewer({
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowHighlight((v) => !v)}
+            className={`px-2 py-1 rounded text-[11px] font-medium border transition ${
+              showHighlight
+                ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                : "bg-surface border-slate-700 text-slate-400 hover:text-slate-200"
+            }`}
+            title="Toggle bounding-box highlight"
+          >
+            {showHighlight ? "Box On" : "Box Off"}
+          </button>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}
@@ -114,15 +127,17 @@ export default function VisualCitationViewer({
             alt={`Page ${activeCitation.page_number}`}
             className="max-w-full h-auto block select-none"
           />
-          <div
-            style={boxStyle}
-            className="absolute border-2 border-sky-400 bg-sky-400/15 rounded-sm shadow-[0_0_0_9999px_rgba(2,6,23,0.35)] pointer-events-none transition-all duration-300"
-          >
-            <div className="absolute -top-6 left-0 inline-flex items-center gap-1 rounded bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 whitespace-nowrap shadow">
-              <MapPin className="w-2.5 h-2.5" />
-              <span>{activeCitation.label}</span>
+          {showHighlight && (
+            <div
+              style={boxStyle}
+              className="absolute border-2 border-sky-400 bg-sky-400/10 rounded-sm pointer-events-none transition-all duration-300"
+            >
+              <div className="absolute -top-6 left-0 inline-flex items-center gap-1 rounded bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 whitespace-nowrap shadow">
+                <MapPin className="w-2.5 h-2.5" />
+                <span>{activeCitation.label}</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

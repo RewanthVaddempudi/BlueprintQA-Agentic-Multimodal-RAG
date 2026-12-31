@@ -63,9 +63,17 @@ def health_check() -> dict:
 
 @app.get("/documents")
 def list_documents() -> dict:
-    """List all indexed technical PDF manuals."""
+    """List unique indexed technical PDF manuals (deduplicated by filename)."""
     manager = get_index_manager()
-    return {"documents": manager.documents}
+    seen: set[str] = set()
+    unique_docs: list[dict] = []
+    for doc in manager.documents:
+        name = doc.get("doc_name", "")
+        if name in seen:
+            continue
+        seen.add(name)
+        unique_docs.append(doc)
+    return {"documents": unique_docs}
 
 
 @app.post("/upload")
@@ -75,13 +83,19 @@ async def upload_manual(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
     safe_name = Path(file.filename).name
+    manager = get_index_manager()
+
+    # Prevent duplicate indexing of the same filename
+    for existing in manager.documents:
+        if existing.get("doc_name") == safe_name:
+            return {"status": "already_indexed", "document": existing}
+
     dest_path = settings.UPLOADS_DIR / f"{uuid.uuid4().hex[:8]}_{safe_name}"
 
     with dest_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
     try:
-        manager = get_index_manager()
         doc_meta = manager.ingest_pdf(pdf_path=dest_path, filename=safe_name)
         return {"status": "indexed", "document": doc_meta}
     except Exception as exc:

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 export default function AgentTracePanel({ trace }) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
 
   const statusBadge = (status) => {
     if (status === "low_confidence" || status === "clarification_requested") {
