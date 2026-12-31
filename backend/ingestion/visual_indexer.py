@@ -3,20 +3,23 @@
 import json
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
-import faiss
 import numpy as np
 from PIL import Image
-from sentence_transformers import SentenceTransformer
 
 from config import settings
+
+try:
+    import faiss  # type: ignore
+except ImportError:
+    faiss = None  # type: ignore
 
 logger = logging.getLogger(__name__)
 
 
 class VisualIndexer:
-    """Manages CLIP embeddings and a persistent FAISS IndexFlatIP store."""
+    """Manages CLIP embeddings and a persistent FAISS IndexFlatIP store (optional in low-memory deployments)."""
 
     def __init__(self, index_dir: Path | None = None) -> None:
         self.index_dir = index_dir or settings.INDEX_DIR
@@ -24,28 +27,45 @@ class VisualIndexer:
         self.faiss_path = self.index_dir / "visual.faiss"
         self.meta_path = self.index_dir / "visual_meta.json"
 
-        self._model: Optional[SentenceTransformer] = None
-        self.index: Optional[faiss.IndexFlatIP] = None
+        self._model: Optional[Any] = None
+        self.index: Optional[Any] = None
         self.metadata: list[dict] = []
+        self._disabled = (not settings.ENABLE_VISUAL_CLIP) or (faiss is None)
 
         self._load()
 
     @property
-    def model(self) -> SentenceTransformer:
+    def model(self) -> Any:
         """Lazy-load the local Hugging Face CLIP model (cache-first to avoid network hangs)."""
+        if self._disabled:
+            return None
         if self._model is None:
-            logger.info("Loading CLIP model: %s", settings.CLIP_MODEL_NAME)
             try:
-                self._model = SentenceTransformer(
-                    settings.CLIP_MODEL_NAME, local_files_only=True
-                )
-            except Exception:
-                logger.info("CLIP model not in local cache, downloading once...")
-                self._model = SentenceTransformer(settings.CLIP_MODEL_NAME)
+                from sentence_transformers import SentenceTransformer
+
+                logger.info("Loading CLIP model: %s", settings.CLIP_MODEL_NAME)
+                try:
+                    self._model = SentenceTransformer(
+                        settings.CLIP_MODEL_NAME, local_files_only=True
+                    )
+                except Exception:
+                    logger.info("CLIP model not in local cache, downloading once...")
+                    self._model = SentenceTransformer(settings.CLIP_MODEL_NAME)
+            except Exception as exc:
+                logger.warning("CLIP visual model unavailable, disabling visual index: %s", exc)
+                self._disabled = True
+                return None
         return self._model
 
     def _load(self) -> None:
         """Load persisted FAISS index and metadata if present."""
+        if self._disabled:
+            if self.meta_path.exists():
+                try:
+                    self.metadata = json.loads(self.meta_path.read_text(encoding="utf-8"))
+                except Exception:
+                    self.metadata = []
+            return
         if self.faiss_path.exists() and self.meta_path.exists():
             try:
                 self.index = faiss.read_index(str(self.faiss_path))
@@ -74,6 +94,11 @@ class VisualIndexer:
         """Encode page images with CLIP and add them to the FAISS index."""
         if not pages:
             return 0
+
+        if self._disabled or self.model is None:
+            self.metadata.extend(pages)
+            self._save()
+            return len(pages)
 
         images = []
         valid_pages = []
@@ -109,7 +134,7 @@ class VisualIndexer:
         doc_id: Optional[str] = None,
     ) -> list[dict]:
         """Search visual index using text, an uploaded part photo, or both."""
-        if self.index is None or self.index.ntotal == 0:
+        if self._disabled or self.index is None or self.index.ntotal == 0 or self.model is None:
             return []
 
         vectors: list[np.ndarray] = []

@@ -1,0 +1,22 @@
+# Lightweight requirements for Render Free Tier (512 MB RAM)
+# Uses BM25 lexical retrieval + PyMuPDF page rendering + Groq/Gemini Vision VLM
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+python-dotenv>=1.0.1
+python-multipart>=0.0.12
+
+# LangGraph & LangChain
+langgraph>=0.2.45
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-groq>=0.2.0
+langchain-google-genai>=2.0.0
+
+# PDF & Image Processing
+PyMuPDF>=1.24.0
+Pillow>=10.4.0
+
+# Fast Lexical Retrieval
+rank-bm25>=0.2.2
+numpy>=1.26.0

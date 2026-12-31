@@ -28,10 +28,11 @@ app = FastAPI(
     version="1.0.0",
 )
 
+allow_all_origins = "*" in settings.CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
+    allow_origins=["*"] if allow_all_origins else settings.CORS_ORIGINS,
+    allow_credentials=not allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -55,9 +56,9 @@ def health_check() -> dict:
     return {
         "status": "ok",
         "vlm_provider": settings.VLM_PROVIDER,
-        "clip_model": settings.CLIP_MODEL_NAME,
+        "clip_model": settings.CLIP_MODEL_NAME if settings.ENABLE_VISUAL_CLIP else "disabled (low-memory)",
         "documents_count": len(manager.documents),
-        "indexed_pages": len(manager.visual_indexer.metadata),
+        "indexed_pages": len(manager.bm25_indexer.metadata) or len(manager.visual_indexer.metadata),
     }
 
 

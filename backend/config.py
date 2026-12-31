@@ -29,6 +29,9 @@ class Settings:
 
     # Local Hugging Face Models
     CLIP_MODEL_NAME: str = os.getenv("CLIP_MODEL_NAME", "clip-ViT-B-32")
+    ENABLE_VISUAL_CLIP: bool = (
+        os.getenv("ENABLE_VISUAL_CLIP", "true").lower() == "true"
+    )
     CROSS_ENCODER_MODEL_NAME: str = os.getenv(
         "CROSS_ENCODER_MODEL_NAME", "cross-encoder/ms-marco-MiniLM-L-6-v2"
     )

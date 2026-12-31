@@ -16,12 +16,25 @@ def visual_search_tool(
 ) -> list[dict]:
     """Search technical PDF page images using CLIP visual embeddings (text and/or part photo)."""
     manager = get_index_manager()
-    return manager.visual_indexer.search(
+    hits = manager.visual_indexer.search(
         query_text=query,
         query_image_path=image_path,
         top_k=top_k,
         doc_id=doc_id,
     )
+    if hits:
+        return hits
+    # Graceful fallback when CLIP is disabled (e.g. Render 512MB low-memory deployment)
+    bm25_hits = manager.bm25_indexer.search(
+        query_text=query, top_k=top_k, doc_id=doc_id
+    )
+    if bm25_hits:
+        return bm25_hits
+    pool = [
+        p for p in manager.bm25_indexer.metadata
+        if not doc_id or p.get("doc_id") == doc_id
+    ]
+    return [dict(p, score=0.1, retrieval_source="page_fallback") for p in pool[:top_k]]
 
 
 @tool
