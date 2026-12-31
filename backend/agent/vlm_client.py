@@ -1,12 +1,14 @@
 """Multimodal VLM client wrapper supporting Google Gemini and Groq."""
 
 import base64
+import io
 import json
 import logging
 import re
 from pathlib import Path
 from typing import Any, Optional
 
+from PIL import Image
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from config import settings
@@ -35,15 +37,25 @@ def model_supports_vision() -> bool:
     return _active_model_key() not in _UNSUPPORTED_VISION_MODELS
 
 
-def encode_image_base64(image_path: str) -> Optional[str]:
-    """Read a local image and return a base64 data URI."""
+def encode_image_base64(image_path: str, max_dim: int = 1024) -> Optional[str]:
+    """Read a local image, downscale if large for fast VLM upload, and return a base64 data URI."""
     path = Path(image_path)
     if not path.exists():
         return None
-    suffix = path.suffix.lower().lstrip(".")
-    mime = "image/png" if suffix == "png" else "image/jpeg"
-    data = base64.b64encode(path.read_bytes()).decode("utf-8")
-    return f"data:{mime};base64,{data}"
+    try:
+        with Image.open(path) as img:
+            img = img.convert("RGB")
+            if max(img.size) > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=82, optimize=True)
+            data = base64.b64encode(buf.getvalue()).decode("utf-8")
+            return f"data:image/jpeg;base64,{data}"
+    except Exception:
+        suffix = path.suffix.lower().lstrip(".")
+        mime = "image/png" if suffix == "png" else "image/jpeg"
+        data = base64.b64encode(path.read_bytes()).decode("utf-8")
+        return f"data:{mime};base64,{data}"
 
 
 def get_vlm_client(temperature: float = 0.1):
@@ -55,12 +67,20 @@ def get_vlm_client(temperature: float = 0.1):
             return None
         from langchain_groq import ChatGroq
 
+        extra_kwargs: dict[str, Any] = {}
+        model_lower = settings.GROQ_MODEL.lower()
+        if model_lower.startswith("qwen/"):
+            extra_kwargs["reasoning_effort"] = "none"
+        elif model_lower.startswith("openai/gpt-oss"):
+            extra_kwargs["reasoning_effort"] = "low"
+
         return ChatGroq(
             api_key=settings.GROQ_API_KEY,
             model=settings.GROQ_MODEL,
             temperature=temperature,
             timeout=30,
             max_retries=1,
+            **extra_kwargs,
         )
 
     # Default to Gemini

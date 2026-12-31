@@ -24,7 +24,7 @@ class Settings:
     # Groq
     GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
     GROQ_MODEL: str = os.getenv(
-        "GROQ_MODEL", "openai/gpt-oss-120b"
+        "GROQ_MODEL", "qwen/qwen3.8-27b"
     )
 
     # Local Hugging Face Models

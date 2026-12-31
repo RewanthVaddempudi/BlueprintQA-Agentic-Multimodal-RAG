@@ -149,9 +149,12 @@ def grade_relevance_node(state: AgentState) -> dict:
 
     active_query = state.get("rewritten_query") or state["query"]
     top_pages = pages[:3]
+    needs_visual_grade = bool(state.get("image_path")) or any(
+        len((p.get("text") or "").strip()) < 120 for p in top_pages
+    )
     page_images = (
-        [p["image_path"] for p in top_pages if p.get("image_path")]
-        if model_supports_vision()
+        [p["image_path"] for p in top_pages[:2] if p.get("image_path")]
+        if (needs_visual_grade and model_supports_vision())
         else None
     )
     snippets = "\n\n".join(
@@ -262,10 +265,15 @@ def generate_answer_node(state: AgentState) -> dict:
     query = state["query"]
 
     image_paths: list[str] = []
-    if model_supports_vision():
+    needs_visual_answer = (
+        bool(state.get("image_path"))
+        or state.get("route") in ("visual_search", "hybrid_rrf")
+        or any(len((p.get("text") or "").strip()) < 120 for p in top_pages[:2])
+    )
+    if needs_visual_answer and model_supports_vision():
         if state.get("image_path"):
             image_paths.append(state["image_path"])
-        for p in top_pages[:3]:
+        for p in top_pages[:2]:
             if p.get("image_path"):
                 image_paths.append(p["image_path"])
 
