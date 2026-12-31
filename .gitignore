@@ -1,0 +1,31 @@
+# Environment & secrets (NEVER commit API keys)
+.env
+backend/.env
+frontend/.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+backend/.venv/
+*.egg-info/
+
+# Local indexed PDFs, rendered pages, FAISS/BM25 stores, uploads
+backend/data/
+data/
+
+# Node / Vite
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

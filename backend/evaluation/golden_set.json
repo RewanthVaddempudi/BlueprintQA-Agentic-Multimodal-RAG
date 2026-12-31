@@ -1,0 +1,32 @@
+[
+  {
+    "id": "q1",
+    "query": "What is the voltage rating and pinout for connector J12 on the power supply board?",
+    "expected_pages": [1, 2],
+    "expected_keywords": ["J12", "voltage", "pin", "power"]
+  },
+  {
+    "id": "q2",
+    "query": "Show the main schematic diagram for the LM358 operational amplifier stage.",
+    "expected_pages": [2, 3],
+    "expected_keywords": ["LM358", "amplifier", "schematic"]
+  },
+  {
+    "id": "q3",
+    "query": "Which fuse protects the 24V DC auxiliary rail and what is its amperage rating?",
+    "expected_pages": [1, 4],
+    "expected_keywords": ["fuse", "24V", "DC", "amp"]
+  },
+  {
+    "id": "q4",
+    "query": "Where is the coolant temperature sensor located in the wiring harness?",
+    "expected_pages": [3, 5],
+    "expected_keywords": ["coolant", "temperature", "sensor", "harness"]
+  },
+  {
+    "id": "q5",
+    "query": "What is the torque specification for mounting bolts on the compressor assembly?",
+    "expected_pages": [4, 5],
+    "expected_keywords": ["torque", "bolt", "compressor"]
+  }
+]
